@@ -1,14 +1,12 @@
 import type { Metadata } from "next";
-import { Instrument_Serif, Inter, JetBrains_Mono } from "next/font/google";
+import { Poppins } from "next/font/google";
 import "./globals.css";
 
-const inter = Inter({ subsets: ["latin"], variable: "--font-sans" });
-const serif = Instrument_Serif({
+const poppins = Poppins({
   subsets: ["latin"],
-  weight: "400",
-  variable: "--font-serif",
+  weight: ["400", "500", "600", "700"],
+  variable: "--font-poppins",
 });
-const mono = JetBrains_Mono({ subsets: ["latin"], variable: "--font-mono" });
 
 export const metadata: Metadata = {
   title: "CampusPass — Tech Workshops, Hackathons & QR Passes",
@@ -18,8 +16,8 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className={`${inter.variable} ${serif.variable} ${mono.variable}`}>
-      <body className="min-h-screen bg-[#f6f4ef] font-sans text-stone-900 antialiased">
+    <html lang="en" className={poppins.variable}>
+      <body className="min-h-screen font-sans">
         {children}
       </body>
     </html>

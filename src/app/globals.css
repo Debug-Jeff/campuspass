@@ -3,7 +3,60 @@
 @tailwind utilities;
 
 @layer base {
+  :root,
+  .on-page {
+    --ink: 16 40 31;
+    --soft: 51 64 31;
+    --muted: 84 69 15;
+    --line: 207 147 32;
+    --fill: 255 198 84;
+    --field: 255 210 122;
+    --btn: 18 57 44;
+    --btn-hover: 29 81 64;
+    --btn-ink: 255 243 214;
+  }
+
+  :root {
+    --page: 244 177 47;
+    --card: 18 57 44;
+    --ok: 127 224 167;
+    --warn: 255 174 140;
+    --bad: 255 154 162;
+    --qr: 255 243 214;
+  }
+
+  /* Cards sit dark on the marigold page, so every role flips inside them. */
+  .surface {
+    color-scheme: dark;
+    --ink: 255 243 214;
+    --soft: 211 223 201;
+    --muted: 163 187 165;
+    --line: 45 91 73;
+    --fill: 27 74 58;
+    --field: 12 42 32;
+    --btn: 244 177 47;
+    --btn-hover: 255 198 84;
+    --btn-ink: 16 40 31;
+  }
+
   body {
-    @apply bg-[#faf8f4] text-stone-900 antialiased;
+    @apply bg-page text-ink antialiased;
+  }
+
+  :focus-visible {
+    outline: 2px solid rgb(var(--btn));
+    outline-offset: 2px;
+  }
+}
+
+@layer components {
+  .surface {
+    background-color: rgb(var(--card));
+    color: rgb(var(--ink));
+  }
+
+  .on-page {
+    background-color: rgb(var(--page));
+    color: rgb(var(--ink));
   }
 }

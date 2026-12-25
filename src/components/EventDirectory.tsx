@@ -69,13 +69,13 @@ export default function EventDirectory() {
   return (
     <div className="min-h-screen pb-20">
       {/* Top Navigation */}
-      <header className="sticky top-0 z-30 border-b border-stone-200/80 bg-[#f6f4ef]/90 backdrop-blur-md">
+      <header className="sticky top-0 z-30 border-b border-line bg-page/90 backdrop-blur-md">
         <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-3.5 sm:px-6">
           <Link href="/" className="flex items-center gap-2.5">
-            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-stone-900 text-amber-400">
+            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-btn text-btn-ink">
               <Ticket className="h-4 w-4" />
             </div>
-            <span className="text-base font-semibold tracking-tight text-stone-900">
+            <span className="text-base font-semibold tracking-tight text-ink">
               CampusPass
             </span>
           </Link>
@@ -83,13 +83,13 @@ export default function EventDirectory() {
           <nav className="flex items-center gap-2 sm:gap-3">
             <Link
               href="/tickets"
-              className="rounded-full px-3 py-1.5 text-xs font-medium text-stone-600 transition hover:bg-stone-200/70 hover:text-stone-900"
+              className="rounded-full px-3 py-1.5 text-xs font-medium text-soft transition hover:bg-fill hover:text-ink"
             >
               My Passes
             </Link>
             <Link
               href="/organizer"
-              className="inline-flex items-center gap-1.5 rounded-full bg-stone-900 px-3.5 py-1.5 text-xs font-medium text-white transition hover:bg-stone-800"
+              className="inline-flex items-center gap-1.5 rounded-full bg-btn px-3.5 py-1.5 text-xs font-medium text-btn-ink transition hover:bg-btn-hover"
             >
               <Plus className="h-3.5 w-3.5" />
               Host Event
@@ -101,36 +101,36 @@ export default function EventDirectory() {
       <main className="mx-auto max-w-6xl px-4 pt-10 sm:px-6">
         {/* Editorial Intro + Search/Filter */}
         <div className="flex flex-col gap-6 pb-8 md:flex-row md:items-end md:justify-between">
-          <div className="max-w-xl">
-            <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-stone-500">
+          <div className="max-w-2xl">
+            <p className="text-[11px] text-muted">
               Nairobi · Tech Clubs &amp; Builders
             </p>
-            <h1 className="mt-2 font-serif text-4xl leading-[1.06] tracking-tight text-stone-900 sm:text-5xl">
+            <h1 className="mt-2 font-semibold tracking-tight text-4xl leading-[1.12] text-ink sm:text-[2.6rem]">
               Upcoming workshops, hackathons &amp; study jams.
             </h1>
           </div>
 
           <div className="relative w-full md:w-72">
-            <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-stone-400" />
+            <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" />
             <input
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Search events, clubs, venues..."
-              className="w-full rounded-full border border-stone-300/80 bg-white py-2.5 pl-10 pr-4 text-xs text-stone-900 outline-none transition placeholder:text-stone-400 focus:border-stone-900"
+              className="w-full rounded-full border border-line bg-field py-2.5 pl-10 pr-4 text-xs text-ink outline-none transition placeholder:text-muted focus:border-btn"
             />
           </div>
         </div>
 
         {/* Filter Pills */}
-        <div className="flex flex-wrap items-center gap-2 border-y border-stone-200/80 py-3.5">
+        <div className="flex flex-wrap items-center gap-2 border-y border-line py-3.5">
           {categories.map((cat) => (
             <button
               key={cat}
               onClick={() => setCategory(cat)}
               className={`rounded-full px-3.5 py-1.5 text-xs font-medium transition ${
                 category === cat
-                  ? "bg-stone-900 text-white"
-                  : "bg-transparent text-stone-600 hover:bg-stone-200/60 hover:text-stone-900"
+                  ? "bg-btn text-btn-ink"
+                  : "bg-transparent text-soft hover:bg-fill hover:text-ink"
               }`}
             >
               {cat}
@@ -139,14 +139,14 @@ export default function EventDirectory() {
         </div>
 
         {loading ? (
-          <div className="flex justify-center py-24 text-sm text-stone-500">
+          <div className="flex justify-center py-24 text-sm text-muted">
             <Loader2 className="mr-2 h-4 w-4 animate-spin" />
             Loading events...
           </div>
         ) : filtered.length === 0 ? (
           <div className="py-24 text-center">
-            <p className="font-serif text-2xl text-stone-800">No matching sessions found.</p>
-            <p className="mt-1 text-xs text-stone-500">Try clearing your search or category filter.</p>
+            <p className="font-semibold tracking-tight text-2xl text-ink">No matching sessions found.</p>
+            <p className="mt-1 text-xs text-muted">Try clearing your search or category filter.</p>
           </div>
         ) : (
           <div className="mt-8 space-y-10">
@@ -162,9 +162,9 @@ export default function EventDirectory() {
               return (
                 <Link
                   href={`/events/${featured.slug}`}
-                  className="group grid grid-cols-1 overflow-hidden rounded-3xl border border-stone-200/90 bg-white shadow-xs transition hover:border-stone-300 hover:shadow-md lg:grid-cols-12"
+                  className="group grid grid-cols-1 overflow-hidden rounded-3xl border border-line surface shadow-xs transition hover:border-muted hover:shadow-md lg:grid-cols-12"
                 >
-                  <div className="relative aspect-[16/10] overflow-hidden bg-stone-900 lg:col-span-7 lg:aspect-auto lg:min-h-[360px]">
+                  <div className="relative aspect-[16/10] overflow-hidden bg-black lg:col-span-7 lg:aspect-auto lg:min-h-[360px]">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img
                       src={featured.coverImage}
@@ -172,11 +172,11 @@ export default function EventDirectory() {
                       className="h-full w-full object-cover transition duration-500 group-hover:scale-[1.03]"
                     />
                     <div className="absolute inset-0 bg-gradient-to-t from-black/45 via-transparent to-black/10" />
-                    <div className="absolute left-5 top-5 flex flex-col items-center rounded-2xl bg-[#f6f4ef]/95 px-3.5 py-2 text-center shadow-md backdrop-blur">
-                      <span className="font-mono text-[10px] font-semibold tracking-widest text-stone-500">
+                    <div className="absolute left-5 top-5 flex flex-col items-center rounded-2xl on-page px-3.5 py-2 text-center shadow-md backdrop-blur">
+                      <span className="text-[10px] font-semibold text-muted">
                         {month}
                       </span>
-                      <span className="font-serif text-2xl leading-none text-stone-900">
+                      <span className="font-semibold tracking-tight text-2xl leading-none text-ink">
                         {dayNum}
                       </span>
                     </div>
@@ -187,19 +187,19 @@ export default function EventDirectory() {
 
                   <div className="flex flex-col justify-between p-6 sm:p-8 lg:col-span-5">
                     <div>
-                      <p className="font-mono text-[11px] uppercase tracking-wider text-stone-500">
+                      <p className="text-[11px] text-muted">
                         {featured.hostOrg}
                       </p>
-                      <h2 className="mt-2 font-serif text-3xl leading-[1.12] text-stone-900 sm:text-4xl">
+                      <h2 className="mt-2 font-semibold tracking-tight text-3xl leading-[1.12] text-ink sm:text-4xl">
                         {featured.title}
                       </h2>
-                      <p className="mt-3 text-sm leading-relaxed text-stone-600">
+                      <p className="mt-3 text-sm leading-relaxed text-soft">
                         {featured.tagline}
                       </p>
 
-                      <div className="mt-6 space-y-2 text-xs text-stone-600">
+                      <div className="mt-6 space-y-2 text-xs text-soft">
                         <div className="flex items-center gap-2.5">
-                          <Calendar className="h-4 w-4 shrink-0 text-stone-400" />
+                          <Calendar className="h-4 w-4 shrink-0 text-muted" />
                           <span>
                             {d.toLocaleDateString("en-US", {
                               weekday: "long",
@@ -214,7 +214,7 @@ export default function EventDirectory() {
                           </span>
                         </div>
                         <div className="flex items-center gap-2.5">
-                          <MapPin className="h-4 w-4 shrink-0 text-stone-400" />
+                          <MapPin className="h-4 w-4 shrink-0 text-muted" />
                           <span>
                             {featured.venue}, {featured.city}
                           </span>
@@ -222,28 +222,28 @@ export default function EventDirectory() {
                       </div>
                     </div>
 
-                    <div className="mt-8 border-t border-stone-100 pt-5">
+                    <div className="mt-8 border-t border-line pt-5">
                       <div className="mb-2 flex items-center justify-between text-xs">
-                        <span className="inline-flex items-center gap-1.5 text-stone-600">
-                          <Users className="h-3.5 w-3.5 text-stone-400" />
+                        <span className="inline-flex items-center gap-1.5 text-soft">
+                          <Users className="h-3.5 w-3.5 text-muted" />
                           {featured.confirmedCount} / {featured.capacity} attending
                         </span>
                         <span
-                          className={`font-mono text-[11px] font-semibold ${
-                            isFull ? "text-amber-700" : "text-emerald-700"
+                          className={`text-[11px] font-semibold ${
+                            isFull ? "text-warn" : "text-ok"
                           }`}
                         >
                           {isFull ? `Waitlist (${featured.waitlistedCount})` : `${seatsLeft} seats left`}
                         </span>
                       </div>
-                      <div className="h-1.5 w-full overflow-hidden rounded-full bg-stone-100">
+                      <div className="h-1.5 w-full overflow-hidden rounded-full bg-fill">
                         <div
-                          className={`h-full rounded-full ${isFull ? "bg-amber-500" : "bg-stone-900"}`}
+                          className={`h-full rounded-full ${isFull ? "bg-warn" : "bg-btn"}`}
                           style={{ width: `${fillPct}%` }}
                         />
                       </div>
 
-                      <div className="mt-5 inline-flex items-center gap-2 rounded-full bg-stone-900 px-5 py-2.5 text-xs font-semibold text-white transition group-hover:bg-stone-800">
+                      <div className="mt-5 inline-flex items-center gap-2 rounded-full bg-btn px-5 py-2.5 text-xs font-semibold text-btn-ink transition group-hover:bg-btn-hover">
                         {isFull ? "Join Waitlist" : "Reserve a Seat"}
                         <ArrowUpRight className="h-3.5 w-3.5" />
                       </div>
@@ -266,9 +266,9 @@ export default function EventDirectory() {
                   <Link
                     key={ev.id}
                     href={`/events/${ev.slug}`}
-                    className="group flex flex-col overflow-hidden rounded-2xl border border-stone-200/90 bg-white shadow-xs transition hover:-translate-y-0.5 hover:border-stone-300 hover:shadow-md"
+                    className="group flex flex-col overflow-hidden rounded-2xl border border-line surface shadow-xs transition hover:-translate-y-0.5 hover:border-muted hover:shadow-md"
                   >
-                    <div className="relative aspect-[16/10] overflow-hidden bg-stone-900">
+                    <div className="relative aspect-[16/10] overflow-hidden bg-btn">
                       {/* eslint-disable-next-line @next/next/no-img-element */}
                       <img
                         src={ev.coverImage}
@@ -276,19 +276,19 @@ export default function EventDirectory() {
                         className="h-full w-full object-cover transition duration-500 group-hover:scale-[1.04]"
                       />
                       <div className="absolute inset-0 bg-gradient-to-t from-black/55 via-black/10 to-transparent" />
-                      <div className="absolute left-3.5 top-3.5 flex flex-col items-center rounded-xl bg-[#f6f4ef]/95 px-2.5 py-1.5 text-center shadow-sm">
-                        <span className="font-mono text-[9px] font-semibold tracking-widest text-stone-500">
+                      <div className="absolute left-3.5 top-3.5 flex flex-col items-center rounded-xl on-page px-2.5 py-1.5 text-center shadow-sm">
+                        <span className="text-[9px] font-semibold text-muted">
                           {month}
                         </span>
-                        <span className="font-serif text-xl leading-none text-stone-900">
+                        <span className="font-semibold tracking-tight text-xl leading-none text-ink">
                           {dayNum}
                         </span>
                       </div>
                       <span
-                        className={`absolute right-3.5 top-3.5 rounded-full px-2.5 py-1 font-mono text-[10px] font-semibold backdrop-blur ${
+                        className={`absolute right-3.5 top-3.5 rounded-full px-2.5 py-1 text-[10px] font-semibold backdrop-blur ${
                           isFull
-                            ? "bg-amber-950/80 text-amber-200"
-                            : "bg-stone-950/75 text-emerald-300"
+                            ? "bg-black/75 text-warn"
+                            : "bg-black/75 text-ok"
                         }`}
                       >
                         {isFull ? `Waitlist (${ev.waitlistedCount})` : `${seatsLeft} left`}
@@ -300,24 +300,24 @@ export default function EventDirectory() {
 
                     <div className="flex flex-1 flex-col justify-between p-5">
                       <div>
-                        <h3 className="font-serif text-2xl leading-snug text-stone-900 group-hover:text-stone-700">
+                        <h3 className="font-semibold tracking-tight text-xl leading-snug text-ink group-hover:text-ink">
                           {ev.title}
                         </h3>
-                        <p className="mt-1.5 line-clamp-2 text-xs leading-relaxed text-stone-600">
+                        <p className="mt-1.5 line-clamp-2 text-xs leading-relaxed text-soft">
                           {ev.tagline}
                         </p>
                       </div>
 
-                      <div className="mt-5 space-y-2 border-t border-stone-100 pt-4 text-xs text-stone-500">
+                      <div className="mt-5 space-y-2 border-t border-line pt-4 text-xs text-muted">
                         <div className="flex items-center gap-2">
-                          <MapPin className="h-3.5 w-3.5 shrink-0 text-stone-400" />
+                          <MapPin className="h-3.5 w-3.5 shrink-0 text-muted" />
                           <span className="truncate">{ev.venue}</span>
                         </div>
                         <div className="flex items-center justify-between">
-                          <span className="font-mono text-[11px] text-stone-500">
+                          <span className="text-[11px] text-muted">
                             {ev.confirmedCount}/{ev.capacity} confirmed
                           </span>
-                          <span className="inline-flex items-center gap-1 font-medium text-stone-900">
+                          <span className="inline-flex items-center gap-1 font-medium text-ink">
                             {isFull ? "Join Waitlist" : "RSVP"}
                             <ArrowUpRight className="h-3.5 w-3.5" />
                           </span>

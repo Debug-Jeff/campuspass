@@ -46,15 +46,15 @@ export default async function TicketPassPage({
     type: "svg",
     margin: 1,
     width: 196,
-    color: { dark: "#1c1917", light: "#ffffff" },
+    color: { dark: "#10281F", light: "#FFF3D6" },
   });
 
   const checkedIn = Boolean(ticket.checked_in_at);
   const badge = checkedIn
-    ? { label: "Checked In", cls: "bg-emerald-100 text-emerald-800", Icon: CheckCircle2 }
+    ? { label: "Checked In", cls: "bg-card text-ok", Icon: CheckCircle2 }
     : ticket.status === "CONFIRMED"
-      ? { label: "Confirmed Seat", cls: "bg-emerald-50 text-emerald-700", Icon: CheckCircle2 }
-      : { label: "Waitlisted", cls: "bg-amber-100 text-amber-800", Icon: Clock };
+      ? { label: "Confirmed Seat", cls: "bg-card text-ok", Icon: CheckCircle2 }
+      : { label: "Waitlisted", cls: "bg-card text-warn", Icon: Clock };
 
   const BadgeIcon = badge.Icon;
 
@@ -64,35 +64,35 @@ export default async function TicketPassPage({
         <div className="flex items-center justify-between">
           <Link
             href={`/events/${ticket.event_slug}`}
-            className="inline-flex items-center gap-1.5 text-xs font-medium text-stone-500 hover:text-stone-900"
+            className="inline-flex items-center gap-1.5 text-xs font-medium text-muted hover:text-ink"
           >
             <ArrowLeft className="h-3.5 w-3.5" />
             Event details
           </Link>
           <a
             href={`/api/events/${ticket.event_slug}/ics`}
-            className="inline-flex items-center gap-1.5 rounded-full border border-stone-300 bg-white px-3 py-1 text-xs font-medium text-stone-800 hover:bg-stone-100"
+            className="inline-flex items-center gap-1.5 rounded-full border border-line bg-field px-3 py-1 text-xs font-medium text-ink hover:bg-fill"
           >
             <CalendarPlus className="h-3.5 w-3.5" />
             Add to Calendar
           </a>
         </div>
 
-        <article className="overflow-hidden rounded-3xl border border-stone-200 bg-white shadow-lg">
-          <div className="relative h-36 bg-stone-900">
+        <article className="overflow-hidden rounded-3xl border border-line surface shadow-lg">
+          <div className="relative h-36 bg-btn">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
               src={ticket.cover_image}
               alt={ticket.event_title}
               className="h-full w-full object-cover opacity-75"
             />
-            <div className="absolute inset-0 bg-gradient-to-t from-stone-950/90 via-stone-950/40 to-transparent" />
+            <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/40 to-transparent" />
             <div className="absolute inset-x-5 bottom-4 flex items-end justify-between gap-2 text-white">
               <div>
-                <p className="font-mono text-[10px] uppercase tracking-widest text-amber-300">
+                <p className="text-[11px] text-white/90">
                   {ticket.host_org}
                 </p>
-                <h1 className="mt-0.5 font-serif text-2xl leading-tight">{ticket.event_title}</h1>
+                <h1 className="mt-0.5 font-semibold tracking-tight text-2xl leading-tight">{ticket.event_title}</h1>
               </div>
               <span
                 className={`inline-flex shrink-0 items-center gap-1 rounded-full px-2.5 py-1 text-[10px] font-semibold ${badge.cls}`}
@@ -104,34 +104,34 @@ export default async function TicketPassPage({
           </div>
 
           {/* Perforated QR Stub */}
-          <div className="relative flex flex-col items-center border-b-2 border-dashed border-stone-200 px-6 py-7">
-            <div className="absolute -bottom-3 -left-3 h-6 w-6 rounded-full border border-stone-200 bg-[#f6f4ef]" />
-            <div className="absolute -bottom-3 -right-3 h-6 w-6 rounded-full border border-stone-200 bg-[#f6f4ef]" />
+          <div className="relative flex flex-col items-center border-b-2 border-dashed border-line px-6 py-7">
+            <div className="absolute -bottom-3 -left-3 h-6 w-6 rounded-full border border-line bg-page" />
+            <div className="absolute -bottom-3 -right-3 h-6 w-6 rounded-full border border-line bg-page" />
             <div
-              className="rounded-2xl border border-stone-200 bg-white p-3 shadow-xs"
+              className="rounded-2xl border border-line bg-qr p-3"
               dangerouslySetInnerHTML={{ __html: qrSvg }}
             />
-            <p className="mt-3 font-mono text-lg font-bold tracking-[0.18em] text-stone-900">
+            <p className="mt-3 text-lg font-bold tracking-[0.18em] text-ink">
               {ticket.ticket_code}
             </p>
-            <p className="mt-1 text-xs text-stone-500">
+            <p className="mt-1 text-xs text-muted">
               Scan this pass at the registration desk
             </p>
           </div>
 
           <div className="space-y-3 p-6 text-sm">
             <div className="flex items-center gap-3">
-              <User className="h-4 w-4 text-stone-400" />
+              <User className="h-4 w-4 text-muted" />
               <div>
-                <p className="font-semibold text-stone-900">{ticket.full_name}</p>
-                <p className="text-xs text-stone-500">
+                <p className="font-semibold text-ink">{ticket.full_name}</p>
+                <p className="text-xs text-muted">
                   {ticket.role}
                   {ticket.organization ? ` · ${ticket.organization}` : ""}
                 </p>
               </div>
             </div>
-            <div className="flex items-center gap-3 text-xs text-stone-600">
-              <Calendar className="h-4 w-4 text-stone-400" />
+            <div className="flex items-center gap-3 text-xs text-soft">
+              <Calendar className="h-4 w-4 text-muted" />
               <span>
                 {ticket.starts_at.toLocaleDateString("en-US", {
                   weekday: "short",
@@ -145,8 +145,8 @@ export default async function TicketPassPage({
                 })}
               </span>
             </div>
-            <div className="flex items-center gap-3 text-xs text-stone-600">
-              <MapPin className="h-4 w-4 text-stone-400" />
+            <div className="flex items-center gap-3 text-xs text-soft">
+              <MapPin className="h-4 w-4 text-muted" />
               <span>
                 {ticket.venue}, {ticket.city}
               </span>

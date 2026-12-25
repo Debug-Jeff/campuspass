@@ -44,44 +44,44 @@ export default function RsvpForm({ slug, isFull }: RsvpFormProps) {
   return (
     <form onSubmit={handleSubmit} className="space-y-3.5">
       {error && (
-        <div className="rounded-xl bg-red-50 p-3 text-xs text-red-700">{error}</div>
+        <div className="rounded-xl bg-bad/15 p-3 text-xs text-bad">{error}</div>
       )}
       <div>
-        <label className="block text-xs font-medium text-stone-700">Full Name</label>
+        <label className="block text-xs font-medium text-soft">Full Name</label>
         <input
           value={fullName}
           onChange={(e) => setFullName(e.target.value)}
           placeholder="e.g. Wanjiku Kamau"
           required
-          className="mt-1 w-full rounded-xl border border-stone-300 bg-white px-3.5 py-2.5 text-sm outline-none focus:border-stone-900"
+          className="mt-1 w-full rounded-xl border border-line bg-field px-3.5 py-2.5 text-sm outline-none focus:border-btn"
         />
       </div>
       <div>
-        <label className="block text-xs font-medium text-stone-700">Email</label>
+        <label className="block text-xs font-medium text-soft">Email</label>
         <input
           type="email"
           value={email}
           onChange={(e) => setEmail(e.target.value)}
           placeholder="you@university.ac.ke"
           required
-          className="mt-1 w-full rounded-xl border border-stone-300 bg-white px-3.5 py-2.5 text-sm outline-none focus:border-stone-900"
+          className="mt-1 w-full rounded-xl border border-line bg-field px-3.5 py-2.5 text-sm outline-none focus:border-btn"
         />
       </div>
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <div>
-          <label className="block text-xs font-medium text-stone-700">University / Org</label>
+          <label className="block text-xs font-medium text-soft">University / Org</label>
           <input
             value={organization}
             onChange={(e) => setOrganization(e.target.value)}
-            className="mt-1 w-full rounded-xl border border-stone-300 bg-white px-3.5 py-2.5 text-sm outline-none focus:border-stone-900"
+            className="mt-1 w-full rounded-xl border border-line bg-field px-3.5 py-2.5 text-sm outline-none focus:border-btn"
           />
         </div>
         <div>
-          <label className="block text-xs font-medium text-stone-700">Track / Role</label>
+          <label className="block text-xs font-medium text-soft">Track / Role</label>
           <select
             value={role}
             onChange={(e) => setRole(e.target.value)}
-            className="mt-1 w-full rounded-xl border border-stone-300 bg-white px-3.5 py-2.5 text-sm outline-none focus:border-stone-900"
+            className="mt-1 w-full rounded-xl border border-line bg-field px-3.5 py-2.5 text-sm outline-none focus:border-btn"
           >
             <option>CS Student</option>
             <option>Frontend / Web</option>
@@ -95,8 +95,8 @@ export default function RsvpForm({ slug, isFull }: RsvpFormProps) {
       <button
         type="submit"
         disabled={loading}
-        className={`mt-2 flex w-full items-center justify-center gap-2 rounded-full px-5 py-3 text-sm font-semibold text-white transition disabled:opacity-60 ${
-          isFull ? "bg-amber-700 hover:bg-amber-800" : "bg-stone-900 hover:bg-stone-800"
+        className={`mt-2 flex w-full items-center justify-center gap-2 rounded-full px-5 py-3 text-sm font-semibold text-btn-ink transition disabled:opacity-60 ${
+          isFull ? "bg-btn hover:bg-btn-hover" : "bg-btn hover:bg-btn-hover"
         }`}
       >
         {loading ? (
