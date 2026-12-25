@@ -22,7 +22,7 @@ export async function GET() {
     starts_at: Date;
     ends_at: Date;
     capacity: number;
-    accent: string;
+    cover_image: string;
     confirmed_count: string;
     waitlisted_count: string;
     checked_in_count: string;
@@ -52,7 +52,7 @@ export async function GET() {
       startsAt: e.starts_at.toISOString(),
       endsAt: e.ends_at.toISOString(),
       capacity: e.capacity,
-      accent: e.accent,
+      coverImage: e.cover_image,
       confirmedCount: Number(e.confirmed_count),
       waitlistedCount: Number(e.waitlisted_count),
       checkedInCount: Number(e.checked_in_count),
@@ -60,10 +60,17 @@ export async function GET() {
   });
 }
 
+const ALLOWED_COVERS = [
+  "/events/webgl-night.jpg",
+  "/events/security-ctf.jpg",
+  "/events/shipping-sprint.jpg",
+  "/events/android-jam.jpg",
+];
+
 export async function POST(req: Request) {
   const organizer = await getOrganizerSession();
   if (!organizer) {
-    return NextResponse.json({ error: "Organizer sign-in required." }, { status: 401 });
+    return NextResponse.json({ error: "Sign in or create a host account to publish an event." }, { status: 401 });
   }
 
   await ensureDbReady();
@@ -74,15 +81,22 @@ export async function POST(req: Request) {
     category?: string;
     hostOrg?: string;
     venue?: string;
+    city?: string;
     startsAt?: string;
     capacity?: number;
+    coverImage?: string;
   };
 
   const title = (body.title ?? "").trim();
   const tagline = (body.tagline ?? "").trim();
   const description = (body.description ?? "").trim();
   const venue = (body.venue ?? "").trim();
+  const city = (body.city ?? "Nairobi, KE").trim() || "Nairobi, KE";
   const capacity = Number(body.capacity ?? 40);
+  const coverImage =
+    body.coverImage && ALLOWED_COVERS.includes(body.coverImage)
+      ? body.coverImage
+      : ALLOWED_COVERS[0];
 
   if (title.length < 3 || !venue || !Number.isInteger(capacity) || capacity < 1 || capacity > 500) {
     return NextResponse.json(
@@ -103,20 +117,23 @@ export async function POST(req: Request) {
 
   const db = getPool();
   const inserted = await db.query<{ id: number; slug: string }>(
-    `INSERT INTO events (slug, title, tagline, description, category, host_org, venue, starts_at, ends_at, capacity, accent)
-     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,'emerald')
+    `INSERT INTO events (slug, title, tagline, description, category, host_org, venue, city, starts_at, ends_at, capacity, cover_image, organizer_id)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)
      RETURNING id, slug`,
     [
       slug,
       title,
-      tagline || "Community session hosted via CampusPass",
-      description || "Join fellow student engineers for hands-on sessions, live demos, and networking.",
+      tagline || "Community tech session hosted on CampusPass",
+      description || "Join fellow developers for hands-on sessions, live demos, and discussion.",
       body.category || "Workshop",
       body.hostOrg || organizer.org,
       venue,
+      city,
       startsAt,
       endsAt,
       capacity,
+      coverImage,
+      organizer.id,
     ],
   );
 

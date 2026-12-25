@@ -1,18 +1,18 @@
 "use client";
 
-import { useState, useEffect, useCallback, Suspense } from "react";
+import { useState, useEffect, useCallback, useRef, Suspense } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import {
   ArrowLeft,
   ArrowUpCircle,
+  Camera,
   CheckCircle2,
-  Eye,
   Loader2,
   LogOut,
   Plus,
   QrCode,
-  ShieldCheck,
+  Search,
   Ticket,
   X,
 } from "lucide-react";
@@ -39,23 +39,47 @@ interface RosterItem {
   checkedInAt: string | null;
 }
 
+const COVER_CHOICES = [
+  { label: "Creative Coding", src: "/events/webgl-night.jpg" },
+  { label: "Security Lab", src: "/events/security-ctf.jpg" },
+  { label: "Builder Sprint", src: "/events/shipping-sprint.jpg" },
+  { label: "Mobile Studio", src: "/events/android-jam.jpg" },
+];
+
 function OrganizerContent() {
   const searchParams = useSearchParams();
-  const [organizer, setOrganizer] = useState<{ name: string; org: string } | null>(null);
+  const [organizer, setOrganizer] = useState<{ id: number; name: string; email: string; org: string } | null>(null);
   const [events, setEvents] = useState<OrgEvent[]>([]);
   const [selectedEventId, setSelectedEventId] = useState<number | null>(null);
   const [roster, setRoster] = useState<RosterItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [codeInput, setCodeInput] = useState(searchParams.get("code") ?? "");
+  const [rosterQuery, setRosterQuery] = useState("");
   const [statusBanner, setStatusBanner] = useState<{ ok: boolean; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
 
+  // Real auth form state
+  const [authMode, setAuthMode] = useState<"register" | "login">("register");
+  const [authName, setAuthName] = useState("");
+  const [authOrg, setAuthOrg] = useState("");
+  const [authEmail, setAuthEmail] = useState("");
+  const [authPassword, setAuthPassword] = useState("");
+  const [authError, setAuthError] = useState<string | null>(null);
+
+  // Camera QR scanner state
+  const [scanning, setScanning] = useState(false);
+  const videoRef = useRef<HTMLVideoElement | null>(null);
+  const streamRef = useRef<MediaStream | null>(null);
+
+  // Create Event modal
   const [showCreate, setShowCreate] = useState(false);
   const [title, setTitle] = useState("");
   const [tagline, setTagline] = useState("");
+  const [description, setDescription] = useState("");
   const [venue, setVenue] = useState("Innovation Lab, Main Campus");
   const [capacity, setCapacity] = useState("40");
   const [category, setCategory] = useState("Workshop");
+  const [coverImage, setCoverImage] = useState(COVER_CHOICES[0].src);
 
   const load = useCallback(async (evId?: number | null) => {
     const q = evId ? `?eventId=${evId}` : "";
@@ -72,39 +96,115 @@ function OrganizerContent() {
     load();
   }, [load]);
 
-  const signInDemo = async () => {
-    setBusy(true);
-    await fetch("/api/auth/demo", { method: "POST" });
-    await load(selectedEventId);
-    setBusy(false);
-    setStatusBanner({ ok: true, text: "Signed in as Club Organizer — check-in & event tools unlocked." });
-  };
+  const stopCamera = useCallback(() => {
+    if (streamRef.current) {
+      streamRef.current.getTracks().forEach((t) => t.stop());
+      streamRef.current = null;
+    }
+    setScanning(false);
+  }, []);
 
-  const signOutDemo = async () => {
-    setBusy(true);
-    await fetch("/api/auth/demo", { method: "DELETE" });
-    await load(selectedEventId);
-    setBusy(false);
-    setStatusBanner({ ok: true, text: "Switched back to read-only attendance preview." });
-  };
+  useEffect(() => () => stopCamera(), [stopCamera]);
 
-  const handleCheckIn = async (ticketCode: string) => {
+  const handleAuthSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setAuthError(null);
     setBusy(true);
-    setStatusBanner(null);
     try {
-      const res = await fetch("/api/organizer/checkin", {
+      const res = await fetch("/api/auth", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action: "checkin", ticketCode }),
+        body: JSON.stringify({
+          mode: authMode,
+          name: authName,
+          organization: authOrg,
+          email: authEmail,
+          password: authPassword,
+        }),
       });
       const json = await res.json();
-      setStatusBanner({ ok: res.ok, text: json.message || json.error });
-      if (res.ok) {
-        setCodeInput("");
-        await load(selectedEventId);
+      if (!res.ok) {
+        setAuthError(json.error || "Authentication failed.");
+        return;
       }
+      await load(selectedEventId);
     } finally {
       setBusy(false);
+    }
+  };
+
+  const handleSignOut = async () => {
+    setBusy(true);
+    await fetch("/api/auth", { method: "DELETE" });
+    await load(selectedEventId);
+    setBusy(false);
+  };
+
+  const handleCheckIn = useCallback(
+    async (ticketCode: string) => {
+      setBusy(true);
+      setStatusBanner(null);
+      try {
+        const res = await fetch("/api/organizer/checkin", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ action: "checkin", ticketCode }),
+        });
+        const json = await res.json();
+        setStatusBanner({ ok: res.ok, text: json.message || json.error });
+        if (res.ok) {
+          setCodeInput("");
+          await load(selectedEventId);
+        }
+      } finally {
+        setBusy(false);
+      }
+    },
+    [load, selectedEventId],
+  );
+
+  const startCameraScan = async () => {
+    setStatusBanner(null);
+    if (!("BarcodeDetector" in window)) {
+      setStatusBanner({
+        ok: false,
+        text: "Camera QR scanning requires Chrome/Edge on Android or desktop with BarcodeDetector. You can still type or paste pass codes below.",
+      });
+      return;
+    }
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: "environment" },
+      });
+      streamRef.current = stream;
+      setScanning(true);
+      setTimeout(async () => {
+        if (videoRef.current) {
+          videoRef.current.srcObject = stream;
+          await videoRef.current.play();
+        }
+        // @ts-expect-error BarcodeDetector browser API
+        const detector = new window.BarcodeDetector({ formats: ["qr_code"] });
+        const tick = async () => {
+          if (!streamRef.current || !videoRef.current) return;
+          try {
+            const codes = await detector.detect(videoRef.current);
+            if (codes.length > 0 && codes[0].rawValue) {
+              const raw = String(codes[0].rawValue).trim();
+              stopCamera();
+              setCodeInput(raw);
+              await handleCheckIn(raw);
+              return;
+            }
+          } catch {
+            // continue scanning
+          }
+          requestAnimationFrame(tick);
+        };
+        requestAnimationFrame(tick);
+      }, 150);
+    } catch {
+      setStatusBanner({ ok: false, text: "Camera permission denied or unavailable." });
     }
   };
 
@@ -130,9 +230,11 @@ function OrganizerContent() {
       body: JSON.stringify({
         title,
         tagline,
+        description,
         venue,
         capacity: Number(capacity),
         category,
+        coverImage,
       }),
     });
     const json = await res.json();
@@ -140,23 +242,163 @@ function OrganizerContent() {
       setShowCreate(false);
       setTitle("");
       setTagline("");
+      setDescription("");
       await load(json.id);
-      setStatusBanner({ ok: true, text: `Published new event "${title}".` });
+      setStatusBanner({ ok: true, text: `Published "${title}" — now live on the event directory.` });
     } else {
-      setStatusBanner({ ok: false, text: json.error || "Could not create event." });
+      setStatusBanner({ ok: false, text: json.error || "Could not publish event." });
     }
     setBusy(false);
   };
 
+  if (loading) {
+    return (
+      <div className="flex min-h-screen items-center justify-center text-sm text-stone-500">
+        <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+        Loading host console...
+      </div>
+    );
+  }
+
+  // Real Host Sign-In / Sign-Up Gate (so anyone can create an account & host real events)
+  if (!organizer) {
+    return (
+      <div className="min-h-screen px-4 py-10 sm:px-6">
+        <div className="mx-auto max-w-md space-y-6">
+          <Link
+            href="/"
+            className="inline-flex items-center gap-1.5 text-xs font-medium text-stone-500 hover:text-stone-900"
+          >
+            <ArrowLeft className="h-3.5 w-3.5" />
+            Back to events
+          </Link>
+
+          <div className="rounded-3xl border border-stone-200 bg-white p-7 shadow-sm">
+            <div className="flex items-center gap-2.5">
+              <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-stone-900 text-amber-400">
+                <Ticket className="h-4 w-4" />
+              </div>
+              <div>
+                <h1 className="font-serif text-3xl leading-none text-stone-900">
+                  {authMode === "register" ? "Create a Host Account" : "Organizer Sign In"}
+                </h1>
+                <p className="mt-1 text-xs text-stone-500">
+                  Publish workshops, manage waitlists, and scan QR tickets at the door.
+                </p>
+              </div>
+            </div>
+
+            <div className="mt-5 grid grid-cols-2 rounded-full bg-stone-100 p-1 text-xs font-medium">
+              <button
+                type="button"
+                onClick={() => {
+                  setAuthMode("register");
+                  setAuthError(null);
+                }}
+                className={`rounded-full py-1.5 transition ${
+                  authMode === "register" ? "bg-white text-stone-900 shadow-xs" : "text-stone-500"
+                }`}
+              >
+                Create Account
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setAuthMode("login");
+                  setAuthError(null);
+                }}
+                className={`rounded-full py-1.5 transition ${
+                  authMode === "login" ? "bg-white text-stone-900 shadow-xs" : "text-stone-500"
+                }`}
+              >
+                Sign In
+              </button>
+            </div>
+
+            <form onSubmit={handleAuthSubmit} className="mt-5 space-y-3.5">
+              {authError && (
+                <div className="rounded-xl bg-red-50 p-3 text-xs text-red-700">{authError}</div>
+              )}
+              {authMode === "register" && (
+                <>
+                  <div>
+                    <label className="block text-xs font-medium text-stone-700">Your Name</label>
+                    <input
+                      value={authName}
+                      onChange={(e) => setAuthName(e.target.value)}
+                      required
+                      placeholder="e.g. Amina Wanjiku"
+                      className="mt-1 w-full rounded-xl border border-stone-300 px-3.5 py-2.5 text-sm outline-none focus:border-stone-900"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-medium text-stone-700">
+                      Club / Organization
+                    </label>
+                    <input
+                      value={authOrg}
+                      onChange={(e) => setAuthOrg(e.target.value)}
+                      placeholder="e.g. Cyberene Tech Club"
+                      className="mt-1 w-full rounded-xl border border-stone-300 px-3.5 py-2.5 text-sm outline-none focus:border-stone-900"
+                    />
+                  </div>
+                </>
+              )}
+              <div>
+                <label className="block text-xs font-medium text-stone-700">Email</label>
+                <input
+                  type="email"
+                  value={authEmail}
+                  onChange={(e) => setAuthEmail(e.target.value)}
+                  required
+                  placeholder="host@club.org"
+                  className="mt-1 w-full rounded-xl border border-stone-300 px-3.5 py-2.5 text-sm outline-none focus:border-stone-900"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-stone-700">Password</label>
+                <input
+                  type="password"
+                  value={authPassword}
+                  onChange={(e) => setAuthPassword(e.target.value)}
+                  required
+                  minLength={6}
+                  placeholder="At least 6 characters"
+                  className="mt-1 w-full rounded-xl border border-stone-300 px-3.5 py-2.5 text-sm outline-none focus:border-stone-900"
+                />
+              </div>
+
+              <button
+                type="submit"
+                disabled={busy}
+                className="mt-2 flex w-full items-center justify-center gap-2 rounded-full bg-stone-900 py-3 text-xs font-semibold text-white transition hover:bg-stone-800 disabled:opacity-60"
+              >
+                {busy && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                {authMode === "register" ? "Create Host Account" : "Sign In to Console"}
+              </button>
+            </form>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   const activeEvent = events.find((e) => e.id === selectedEventId) ?? events[0];
-  const isAuth = Boolean(organizer);
+  const filteredRoster = roster.filter((r) => {
+    const q = rosterQuery.trim().toLowerCase();
+    if (!q) return true;
+    return (
+      r.fullName.toLowerCase().includes(q) ||
+      r.ticketCode.toLowerCase().includes(q) ||
+      r.organization.toLowerCase().includes(q)
+    );
+  });
 
   return (
     <div className="min-h-screen pb-16">
-      {/* Top Preview / Auth Bar */}
-      <div className="border-b border-stone-200 bg-white">
-        <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-3 px-4 py-2.5 sm:px-6">
-          <div className="flex items-center gap-2.5 text-xs">
+      <header className="sticky top-0 z-30 border-b border-stone-200 bg-[#f6f4ef]/90 backdrop-blur">
+        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
+          <div className="flex items-center gap-3 text-xs">
             <Link
               href="/"
               className="inline-flex items-center gap-1 font-medium text-stone-600 hover:text-stone-900"
@@ -165,62 +407,36 @@ function OrganizerContent() {
               Events
             </Link>
             <span className="text-stone-300">|</span>
-            {isAuth ? (
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 font-medium text-emerald-800">
-                <ShieldCheck className="h-3.5 w-3.5" />
-                {organizer?.name} ({organizer?.org})
-              </span>
-            ) : (
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 font-medium text-amber-800">
-                <Eye className="h-3.5 w-3.5" />
-                Read-only organizer preview
-              </span>
-            )}
+            <span className="font-medium text-stone-900">{organizer.name}</span>
+            <span className="hidden text-stone-500 sm:inline">· {organizer.org}</span>
           </div>
 
           <div className="flex items-center gap-2">
-            {isAuth ? (
-              <>
-                <button
-                  onClick={() => setShowCreate(true)}
-                  className="inline-flex items-center gap-1 rounded-full bg-stone-900 px-3 py-1.5 text-xs font-medium text-white hover:bg-stone-800"
-                >
-                  <Plus className="h-3.5 w-3.5" />
-                  New Event
-                </button>
-                <button
-                  onClick={signOutDemo}
-                  disabled={busy}
-                  className="inline-flex items-center gap-1 rounded-full px-2.5 py-1.5 text-xs font-medium text-stone-500 hover:bg-stone-100 hover:text-stone-900"
-                >
-                  <LogOut className="h-3.5 w-3.5" />
-                  Guest view
-                </button>
-              </>
-            ) : (
-              <button
-                onClick={signInDemo}
-                disabled={busy}
-                className="inline-flex items-center gap-1.5 rounded-full bg-stone-900 px-3.5 py-1.5 text-xs font-medium text-white hover:bg-stone-800"
-              >
-                <ShieldCheck className="h-3.5 w-3.5" />
-                Demo as Club Organizer (1-click)
-              </button>
-            )}
+            <button
+              onClick={() => setShowCreate(true)}
+              className="inline-flex items-center gap-1.5 rounded-full bg-stone-900 px-3.5 py-1.5 text-xs font-medium text-white hover:bg-stone-800"
+            >
+              <Plus className="h-3.5 w-3.5" />
+              Publish Event
+            </button>
+            <button
+              onClick={handleSignOut}
+              disabled={busy}
+              className="inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-xs font-medium text-stone-500 hover:bg-stone-200/70 hover:text-stone-900"
+            >
+              <LogOut className="h-3.5 w-3.5" />
+              Sign out
+            </button>
           </div>
         </div>
-      </div>
+      </header>
 
-      <main className="mx-auto max-w-5xl space-y-6 px-4 pt-8 sm:px-6">
-        <div className="flex flex-wrap items-end justify-between gap-4">
-          <div>
-            <h1 className="text-2xl font-bold tracking-tight text-stone-900">
-              Organizer Check-In Console
-            </h1>
-            <p className="text-sm text-stone-500">
-              Verify QR ticket codes at the door, track live room capacity, and promote waitlisted students.
-            </p>
-          </div>
+      <main className="mx-auto max-w-6xl space-y-6 px-4 pt-8 sm:px-6">
+        <div>
+          <h1 className="font-serif text-3xl text-stone-900 sm:text-4xl">Host &amp; Check-In Desk</h1>
+          <p className="mt-1 text-sm text-stone-500">
+            Scan QR codes at the door, verify pass codes, manage waitlists, and publish new events.
+          </p>
         </div>
 
         {statusBanner && (
@@ -235,7 +451,6 @@ function OrganizerContent() {
           </div>
         )}
 
-        {/* Event Selector Pills */}
         <div className="flex flex-wrap gap-2">
           {events.map((ev) => (
             <button
@@ -252,23 +467,31 @@ function OrganizerContent() {
           ))}
         </div>
 
-        {loading || !activeEvent ? (
-          <div className="flex justify-center py-16 text-sm text-stone-500">
-            <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-            Loading roster...
-          </div>
-        ) : (
+        {activeEvent && (
           <>
-            {/* Door Scanner + Stats */}
             <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
               <div className="rounded-2xl border border-stone-200 bg-white p-5 shadow-xs lg:col-span-6">
-                <div className="flex items-center gap-2 text-sm font-semibold text-stone-900">
-                  <QrCode className="h-4 w-4 text-emerald-600" />
-                  Door Ticket Verification
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-2 text-sm font-semibold text-stone-900">
+                    <QrCode className="h-4 w-4 text-emerald-600" />
+                    Door Ticket Verification
+                  </div>
+                  <button
+                    type="button"
+                    onClick={scanning ? stopCamera : startCameraScan}
+                    className="inline-flex items-center gap-1.5 rounded-full border border-stone-300 px-3 py-1 text-xs font-medium text-stone-800 hover:bg-stone-100"
+                  >
+                    <Camera className="h-3.5 w-3.5" />
+                    {scanning ? "Stop Camera" : "Scan QR"}
+                  </button>
                 </div>
-                <p className="mt-1 text-xs text-stone-500">
-                  Enter or scan a <code className="font-mono">CP-XXXXXX</code> ticket code to check an attendee in.
-                </p>
+
+                {scanning && (
+                  <div className="mt-3 overflow-hidden rounded-xl border border-stone-200 bg-black">
+                    <video ref={videoRef} className="h-48 w-full object-cover" muted playsInline />
+                  </div>
+                )}
+
                 <form
                   onSubmit={(e) => {
                     e.preventDefault();
@@ -284,23 +507,17 @@ function OrganizerContent() {
                   />
                   <button
                     type="submit"
-                    disabled={busy || !isAuth}
-                    title={isAuth ? "Verify & Check In" : "Sign in as Organizer first"}
+                    disabled={busy}
                     className="rounded-xl bg-stone-900 px-4 py-2 text-xs font-semibold text-white hover:bg-stone-800 disabled:opacity-50"
                   >
                     Check In
                   </button>
                 </form>
-                {!isAuth && (
-                  <p className="mt-2 text-[11px] text-amber-700">
-                    Browsing read-only — click &ldquo;Demo as Club Organizer&rdquo; above to check in passes.
-                  </p>
-                )}
               </div>
 
               <div className="grid grid-cols-3 gap-3 lg:col-span-6">
                 <div className="rounded-2xl border border-stone-200 bg-white p-4 shadow-xs">
-                  <p className="text-[11px] font-medium uppercase tracking-wider text-stone-400">
+                  <p className="font-mono text-[10px] uppercase tracking-wider text-stone-400">
                     Confirmed
                   </p>
                   <p className="mt-2 font-mono text-2xl font-bold text-stone-900">
@@ -309,7 +526,7 @@ function OrganizerContent() {
                   </p>
                 </div>
                 <div className="rounded-2xl border border-stone-200 bg-white p-4 shadow-xs">
-                  <p className="text-[11px] font-medium uppercase tracking-wider text-stone-400">
+                  <p className="font-mono text-[10px] uppercase tracking-wider text-stone-400">
                     Checked In
                   </p>
                   <p className="mt-2 font-mono text-2xl font-bold text-emerald-700">
@@ -317,7 +534,7 @@ function OrganizerContent() {
                   </p>
                 </div>
                 <div className="rounded-2xl border border-stone-200 bg-white p-4 shadow-xs">
-                  <p className="text-[11px] font-medium uppercase tracking-wider text-stone-400">
+                  <p className="font-mono text-[10px] uppercase tracking-wider text-stone-400">
                     Waitlist
                   </p>
                   <p className="mt-2 font-mono text-2xl font-bold text-amber-700">
@@ -327,12 +544,20 @@ function OrganizerContent() {
               </div>
             </div>
 
-            {/* Live Attendee Roster */}
             <div className="overflow-hidden rounded-2xl border border-stone-200 bg-white shadow-xs">
-              <div className="border-b border-stone-100 px-5 py-3.5">
+              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-stone-100 px-5 py-3.5">
                 <h2 className="text-sm font-semibold text-stone-900">
-                  Live Attendee Roster ({roster.length})
+                  Attendee Roster ({filteredRoster.length})
                 </h2>
+                <div className="relative w-full sm:w-64">
+                  <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-stone-400" />
+                  <input
+                    value={rosterQuery}
+                    onChange={(e) => setRosterQuery(e.target.value)}
+                    placeholder="Filter by name or pass code..."
+                    className="w-full rounded-full border border-stone-200 bg-stone-50 py-1.5 pl-8 pr-3 text-xs outline-none focus:border-stone-900 focus:bg-white"
+                  />
+                </div>
               </div>
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-sm">
@@ -345,7 +570,7 @@ function OrganizerContent() {
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-stone-100">
-                    {roster.map((r) => (
+                    {filteredRoster.map((r) => (
                       <tr key={r.id} className="hover:bg-stone-50/70">
                         <td className="px-5 py-3">
                           <p className="font-medium text-stone-900">{r.fullName}</p>
@@ -384,7 +609,7 @@ function OrganizerContent() {
                             <span className="text-xs text-stone-400">Verified</span>
                           ) : r.status === "WAITLISTED" ? (
                             <button
-                              disabled={!isAuth || busy}
+                              disabled={busy}
                               onClick={() => handlePromote(r.id)}
                               className="inline-flex items-center gap-1 rounded-full border border-amber-300 bg-amber-50 px-3 py-1 text-xs font-medium text-amber-800 hover:bg-amber-100 disabled:opacity-40"
                             >
@@ -393,7 +618,7 @@ function OrganizerContent() {
                             </button>
                           ) : (
                             <button
-                              disabled={!isAuth || busy}
+                              disabled={busy}
                               onClick={() => handleCheckIn(r.ticketCode)}
                               className="rounded-full border border-stone-300 bg-white px-3 py-1 text-xs font-medium text-stone-800 hover:bg-stone-100 disabled:opacity-40"
                             >
@@ -411,12 +636,12 @@ function OrganizerContent() {
         )}
       </main>
 
-      {/* Create Event Modal */}
+      {/* Publish New Event Modal */}
       {showCreate && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4 backdrop-blur-xs">
-          <div className="w-full max-w-md rounded-2xl border border-stone-200 bg-white p-6 shadow-xl">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4 backdrop-blur-xs">
+          <div className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-3xl border border-stone-200 bg-white p-6 shadow-xl">
             <div className="flex items-center justify-between">
-              <h3 className="text-base font-semibold">Publish New Campus Event</h3>
+              <h3 className="font-serif text-2xl text-stone-900">Publish New Event</h3>
               <button
                 onClick={() => setShowCreate(false)}
                 className="rounded-full p-1 text-stone-400 hover:bg-stone-100"
@@ -425,6 +650,24 @@ function OrganizerContent() {
               </button>
             </div>
             <form onSubmit={handleCreateEvent} className="mt-4 space-y-3.5">
+              <div>
+                <label className="block text-xs font-medium text-stone-700">Cover Photography</label>
+                <div className="mt-1.5 grid grid-cols-4 gap-2">
+                  {COVER_CHOICES.map((c) => (
+                    <button
+                      key={c.src}
+                      type="button"
+                      onClick={() => setCoverImage(c.src)}
+                      className={`overflow-hidden rounded-xl border-2 transition ${
+                        coverImage === c.src ? "border-stone-900" : "border-transparent opacity-70 hover:opacity-100"
+                      }`}
+                    >
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img src={c.src} alt={c.label} className="aspect-[16/10] w-full object-cover" />
+                    </button>
+                  ))}
+                </div>
+              </div>
               <div>
                 <label className="block text-xs font-medium text-stone-700">Title</label>
                 <input
@@ -441,6 +684,16 @@ function OrganizerContent() {
                   value={tagline}
                   onChange={(e) => setTagline(e.target.value)}
                   placeholder="Short one-line pitch"
+                  className="mt-1 w-full rounded-xl border border-stone-300 px-3 py-2 text-sm outline-none focus:border-stone-900"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-stone-700">Details</label>
+                <textarea
+                  value={description}
+                  onChange={(e) => setDescription(e.target.value)}
+                  rows={2}
+                  placeholder="What attendees should bring or expect..."
                   className="mt-1 w-full rounded-xl border border-stone-300 px-3 py-2 text-sm outline-none focus:border-stone-900"
                 />
               </div>
@@ -490,7 +743,7 @@ function OrganizerContent() {
                 <button
                   type="submit"
                   disabled={busy}
-                  className="rounded-full bg-stone-900 px-4 py-2 text-xs font-medium text-white disabled:opacity-60"
+                  className="rounded-full bg-stone-900 px-5 py-2 text-xs font-semibold text-white disabled:opacity-60"
                 >
                   Publish Event
                 </button>
@@ -508,7 +761,7 @@ export default function OrganizerPage() {
     <Suspense
       fallback={
         <div className="flex min-h-screen items-center justify-center text-sm text-stone-500">
-          Loading organizer console...
+          Loading host console...
         </div>
       }
     >

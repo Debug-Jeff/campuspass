@@ -1,4 +1,5 @@
 import { Pool } from "pg";
+import { hashPassword } from "./auth";
 
 let pool: Pool | null = null;
 let initPromise: Promise<void> | null = null;
@@ -26,9 +27,9 @@ const SEED_EVENTS = [
   {
     slug: "nairobi-webgl-night",
     title: "Nairobi WebGL & Creative Coding Night",
-    tagline: "Hands-on shaders, Three.js scenes, and live browser demos.",
+    tagline: "Hands-on GLSL shaders, interactive Three.js scenes, and live lightning demos.",
     description:
-      "An evening workshop and lightning-demo night for student developers and creative technologists. Bring a laptop for the 60-minute GLSL lighting lab, followed by 5-minute community demos and pizza.",
+      "An evening workshop and demo night for student developers and creative technologists. We begin with a 60-minute interactive lighting and shader lab, followed by 5-minute community builds and open networking.",
     category: "Workshop",
     hostOrg: "Cyberene Tech Club · ANU",
     venue: "Innovation Lab, Ongata Rongai Campus",
@@ -36,16 +37,16 @@ const SEED_EVENTS = [
     daysFromNow: 5,
     durationHours: 3,
     capacity: 60,
-    accent: "emerald",
+    coverImage: "/events/webgl-night.jpg",
     seedConfirmed: 42,
     seedWaitlisted: 0,
   },
   {
     slug: "campus-security-ctf-2026",
     title: "Kenya Campus Security & CTF Bootcamp",
-    tagline: "Network recon, web exploitation, and defensive hardening labs.",
+    tagline: "Network recon, web exploitation, and defensive incident hardening labs.",
     description:
-      "Capture-the-flag qualifier prep covering packet inspection, Linux privilege boundaries, JWT & OAuth pitfalls, and live blue-team incident response. Currently at full room capacity — join the waitlist to be auto-promoted when seats open.",
+      "Hands-on capture-the-flag qualifier prep covering packet inspection, Linux privilege boundaries, OAuth & JWT security, and blue-team triage. Room capacity is full — join the automatic waitlist to get promoted if a seat opens.",
     category: "Hackathon",
     hostOrg: "Cyberene Tech Club · Security Track",
     venue: "Auditorium B, Africa Nazarene University",
@@ -53,16 +54,16 @@ const SEED_EVENTS = [
     daysFromNow: 9,
     durationHours: 6,
     capacity: 24,
-    accent: "amber",
+    coverImage: "/events/security-ctf.jpg",
     seedConfirmed: 24,
     seedWaitlisted: 4,
   },
   {
     slug: "zero-to-prod-sprint",
     title: "Full-Stack Shipping Sprint: Zero to Production",
-    tagline: "Build, wire Postgres, and ship a real URL in one Saturday.",
+    tagline: "Design a schema, wire Postgres, and ship a live URL in one Saturday.",
     description:
-      "Skip localhost-only class projects. Over five focused hours we take a Next.js + PostgreSQL app from schema design to automated deployments, error telemetry, and clean portfolio case studies.",
+      "Move past localhost-only class projects. Over five focused hours we build and deploy a production web application from PostgreSQL schema and transactional APIs to live observability and clean deployment pipelines.",
     category: "Hackathon",
     hostOrg: "Nairobi Builders Collective",
     venue: "iHub Kilimani · Senteu Plaza",
@@ -70,16 +71,16 @@ const SEED_EVENTS = [
     daysFromNow: 14,
     durationHours: 5,
     capacity: 45,
-    accent: "stone",
+    coverImage: "/events/shipping-sprint.jpg",
     seedConfirmed: 31,
     seedWaitlisted: 0,
   },
   {
     slug: "kotlin-compose-study-jam",
     title: "Android & Jetpack Compose Study Jam",
-    tagline: "Offline-first Room databases, Material 3 UI, and BLE APIs.",
+    tagline: "Offline-first Room storage, Material 3 motion, and Bluetooth LE APIs.",
     description:
-      "Practical Android engineering session exploring unidirectional UI state, encrypted local storage with SQLCipher, and clean multi-screen navigation in Jetpack Compose.",
+      "Practical Android engineering session exploring unidirectional UI state, encrypted local databases with SQLCipher, and multi-screen navigation patterns in Jetpack Compose.",
     category: "Study Jam",
     hostOrg: "GDG Campus Nairobi",
     venue: "Computer Lab 3, Main Campus",
@@ -87,7 +88,7 @@ const SEED_EVENTS = [
     daysFromNow: 21,
     durationHours: 3,
     capacity: 35,
-    accent: "teal",
+    coverImage: "/events/android-jam.jpg",
     seedConfirmed: 19,
     seedWaitlisted: 0,
   },
@@ -111,6 +112,15 @@ export async function ensureDbReady(): Promise<void> {
     initPromise = (async () => {
       const db = getPool();
       await db.query(`
+        CREATE TABLE IF NOT EXISTS organizers (
+          id SERIAL PRIMARY KEY,
+          name TEXT NOT NULL,
+          email TEXT UNIQUE NOT NULL,
+          organization TEXT NOT NULL DEFAULT '',
+          password_hash TEXT NOT NULL,
+          created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+        );
+
         CREATE TABLE IF NOT EXISTS events (
           id SERIAL PRIMARY KEY,
           slug TEXT UNIQUE NOT NULL,
@@ -125,8 +135,13 @@ export async function ensureDbReady(): Promise<void> {
           ends_at TIMESTAMPTZ NOT NULL,
           capacity INTEGER NOT NULL CHECK (capacity > 0),
           accent TEXT NOT NULL DEFAULT 'emerald',
+          cover_image TEXT NOT NULL DEFAULT '/events/webgl-night.jpg',
+          organizer_id INTEGER REFERENCES organizers(id) ON DELETE SET NULL,
           created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
         );
+
+        ALTER TABLE events ADD COLUMN IF NOT EXISTS cover_image TEXT NOT NULL DEFAULT '/events/webgl-night.jpg';
+        ALTER TABLE events ADD COLUMN IF NOT EXISTS organizer_id INTEGER REFERENCES organizers(id) ON DELETE SET NULL;
 
         CREATE TABLE IF NOT EXISTS registrations (
           id SERIAL PRIMARY KEY,
@@ -144,7 +159,34 @@ export async function ensureDbReady(): Promise<void> {
 
         CREATE INDEX IF NOT EXISTS idx_registrations_event
           ON registrations (event_id, status, created_at);
+
+        CREATE INDEX IF NOT EXISTS idx_registrations_email
+          ON registrations (LOWER(email));
       `);
+
+      // Ensure default club organizer account exists for initial events
+      const orgRes = await db.query<{ id: number }>(
+        "SELECT id FROM organizers WHERE email = 'club@cyberene.ke'",
+      );
+      let defaultOrgId = orgRes.rows[0]?.id ?? null;
+      if (!defaultOrgId) {
+        const insOrg = await db.query<{ id: number }>(
+          `INSERT INTO organizers (name, email, organization, password_hash)
+           VALUES ('Cyberene Organizers', 'club@cyberene.ke', 'Cyberene Tech Club · ANU', $1)
+           ON CONFLICT (email) DO UPDATE SET name = EXCLUDED.name
+           RETURNING id`,
+          [hashPassword("Cyberene2026!")],
+        );
+        defaultOrgId = insOrg.rows[0].id;
+      }
+
+      // Sync editorial cover photography onto seeded events
+      for (const ev of SEED_EVENTS) {
+        await db.query(
+          "UPDATE events SET cover_image = $1, organizer_id = COALESCE(organizer_id, $2) WHERE slug = $3",
+          [ev.coverImage, defaultOrgId, ev.slug],
+        );
+      }
 
       const { rows } = await db.query<{ count: string }>(
         "SELECT COUNT(*)::text AS count FROM events",
@@ -158,9 +200,9 @@ export async function ensureDbReady(): Promise<void> {
           const endsAt = new Date(startsAt.getTime() + ev.durationHours * 3600000);
 
           const inserted = await db.query<{ id: number }>(
-            `INSERT INTO events (slug, title, tagline, description, category, host_org, venue, city, starts_at, ends_at, capacity, accent)
-             VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)
-             ON CONFLICT (slug) DO UPDATE SET title = EXCLUDED.title
+            `INSERT INTO events (slug, title, tagline, description, category, host_org, venue, city, starts_at, ends_at, capacity, cover_image, organizer_id)
+             VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)
+             ON CONFLICT (slug) DO UPDATE SET cover_image = EXCLUDED.cover_image
              RETURNING id`,
             [
               ev.slug,
@@ -174,7 +216,8 @@ export async function ensureDbReady(): Promise<void> {
               startsAt,
               endsAt,
               ev.capacity,
-              ev.accent,
+              ev.coverImage,
+              defaultOrgId,
             ],
           );
           const eventId = inserted.rows[0].id;
@@ -186,9 +229,10 @@ export async function ensureDbReady(): Promise<void> {
 
           for (let i = 0; i < totalSeed; i++) {
             const base = SAMPLE_ATTENDEES[i % SAMPLE_ATTENDEES.length];
-            const suffix = i >= SAMPLE_ATTENDEES.length ? ` ${Math.floor(i / SAMPLE_ATTENDEES.length) + 1}` : "";
+            const suffix =
+              i >= SAMPLE_ATTENDEES.length ? ` ${Math.floor(i / SAMPLE_ATTENDEES.length) + 1}` : "";
             const fullName = `${base[0]}${suffix}`;
-            const email = `${base[0].toLowerCase().replace(/[^a-z]+/g, ".")}${i + 1}@campus.demo`;
+            const email = `${base[0].toLowerCase().replace(/[^a-z]+/g, ".")}${i + 1}@anu.ac.ke`;
             const status = i < ev.seedConfirmed ? "CONFIRMED" : "WAITLISTED";
             const code = `CP-${String(eventId).padStart(2, "0")}${String(1000 + eIdx * 100 + i).slice(-4)}`;
             const checkedIn = eIdx === 0 && i < 6 ? new Date(now - (i + 1) * 900000) : null;

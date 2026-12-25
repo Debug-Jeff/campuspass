@@ -1,20 +1,37 @@
-import { createHmac, timingSafeEqual } from "crypto";
+import { createHmac, randomBytes, scryptSync, timingSafeEqual } from "crypto";
 import { cookies } from "next/headers";
 
 export interface OrganizerSession {
+  id: number;
   name: string;
+  email: string;
   org: string;
-  role: "ORGANIZER";
 }
 
-const COOKIE_NAME = "campuspass_organizer";
+const COOKIE_NAME = "campuspass_session";
 
 function getSecret(): string {
-  return process.env.SESSION_SECRET || "campuspass-demo-hmac-secret-2026";
+  return process.env.SESSION_SECRET || "campuspass-hmac-secret-2026-prod";
 }
 
 function sign(payload: string): string {
   return createHmac("sha256", getSecret()).update(payload).digest("base64url");
+}
+
+export function hashPassword(password: string): string {
+  const salt = randomBytes(16).toString("hex");
+  const derived = scryptSync(password, salt, 64).toString("hex");
+  return `${salt}:${derived}`;
+}
+
+export function verifyPassword(password: string, storedHash: string): boolean {
+  const parts = storedHash.split(":");
+  if (parts.length !== 2) return false;
+  const [salt, keyHex] = parts;
+  const derived = scryptSync(password, salt, 64);
+  const storedBuf = Buffer.from(keyHex, "hex");
+  if (derived.length !== storedBuf.length) return false;
+  return timingSafeEqual(derived, storedBuf);
 }
 
 export async function getOrganizerSession(): Promise<OrganizerSession | null> {
@@ -46,7 +63,7 @@ export async function setOrganizerCookie(session: OrganizerSession): Promise<voi
     sameSite: "lax",
     secure: process.env.NODE_ENV === "production",
     path: "/",
-    maxAge: 60 * 60 * 12,
+    maxAge: 60 * 60 * 24 * 7,
   });
 }
 

@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import QRCode from "qrcode";
-import { ArrowLeft, Calendar, CheckCircle2, Clock, MapPin, QrCode, User } from "lucide-react";
+import { ArrowLeft, Calendar, CalendarPlus, CheckCircle2, Clock, MapPin, User } from "lucide-react";
 import { ensureDbReady, getPool } from "@/lib/db";
 
 export const dynamic = "force-dynamic";
@@ -29,9 +29,10 @@ export default async function TicketPassPage({
     venue: string;
     city: string;
     starts_at: Date;
+    cover_image: string;
   }>(
     `SELECT r.id, r.full_name, r.organization, r.role, r.status, r.ticket_code, r.checked_in_at,
-            e.title AS event_title, e.slug AS event_slug, e.host_org, e.venue, e.city, e.starts_at
+            e.title AS event_title, e.slug AS event_slug, e.host_org, e.venue, e.city, e.starts_at, e.cover_image
      FROM registrations r
      JOIN events e ON e.id = r.event_id
      WHERE UPPER(r.ticket_code) = UPPER($1)`,
@@ -41,21 +42,19 @@ export default async function TicketPassPage({
   const ticket = rows[0];
   if (!ticket) notFound();
 
-  const qrSvg = await QRCode.toString(
-    JSON.stringify({
-      app: "CampusPass",
-      code: ticket.ticket_code,
-      event: ticket.event_slug,
-    }),
-    { type: "svg", margin: 1, width: 200, color: { dark: "#1c1917", light: "#ffffff" } },
-  );
+  const qrSvg = await QRCode.toString(ticket.ticket_code, {
+    type: "svg",
+    margin: 1,
+    width: 196,
+    color: { dark: "#1c1917", light: "#ffffff" },
+  });
 
   const checkedIn = Boolean(ticket.checked_in_at);
   const badge = checkedIn
-    ? { label: "Checked In", cls: "bg-emerald-100 text-emerald-800 border-emerald-200", Icon: CheckCircle2 }
+    ? { label: "Checked In", cls: "bg-emerald-100 text-emerald-800", Icon: CheckCircle2 }
     : ticket.status === "CONFIRMED"
-      ? { label: "Confirmed Seat", cls: "bg-emerald-50 text-emerald-700 border-emerald-200", Icon: CheckCircle2 }
-      : { label: "Waitlisted", cls: "bg-amber-50 text-amber-800 border-amber-200", Icon: Clock };
+      ? { label: "Confirmed Seat", cls: "bg-emerald-50 text-emerald-700", Icon: CheckCircle2 }
+      : { label: "Waitlisted", cls: "bg-amber-100 text-amber-800", Icon: Clock };
 
   const BadgeIcon = badge.Icon;
 
@@ -68,44 +67,55 @@ export default async function TicketPassPage({
             className="inline-flex items-center gap-1.5 text-xs font-medium text-stone-500 hover:text-stone-900"
           >
             <ArrowLeft className="h-3.5 w-3.5" />
-            Event page
+            Event details
           </Link>
-          <Link
-            href={`/organizer?code=${encodeURIComponent(ticket.ticket_code)}`}
-            className="inline-flex items-center gap-1.5 rounded-full border border-stone-300 bg-white px-3 py-1 text-xs font-medium text-stone-800 hover:bg-stone-50"
+          <a
+            href={`/api/events/${ticket.event_slug}/ics`}
+            className="inline-flex items-center gap-1.5 rounded-full border border-stone-300 bg-white px-3 py-1 text-xs font-medium text-stone-800 hover:bg-stone-100"
           >
-            <QrCode className="h-3.5 w-3.5" />
-            Test Check-In at Door
-          </Link>
+            <CalendarPlus className="h-3.5 w-3.5" />
+            Add to Calendar
+          </a>
         </div>
 
         <article className="overflow-hidden rounded-3xl border border-stone-200 bg-white shadow-lg">
-          <div className="bg-stone-900 p-6 text-white">
-            <div className="flex items-center justify-between">
-              <span className="text-[11px] font-semibold uppercase tracking-widest text-amber-300">
-                CampusPass Digital Ticket
-              </span>
+          <div className="relative h-36 bg-stone-900">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={ticket.cover_image}
+              alt={ticket.event_title}
+              className="h-full w-full object-cover opacity-75"
+            />
+            <div className="absolute inset-0 bg-gradient-to-t from-stone-950/90 via-stone-950/40 to-transparent" />
+            <div className="absolute inset-x-5 bottom-4 flex items-end justify-between gap-2 text-white">
+              <div>
+                <p className="font-mono text-[10px] uppercase tracking-widest text-amber-300">
+                  {ticket.host_org}
+                </p>
+                <h1 className="mt-0.5 font-serif text-2xl leading-tight">{ticket.event_title}</h1>
+              </div>
               <span
-                className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${badge.cls}`}
+                className={`inline-flex shrink-0 items-center gap-1 rounded-full px-2.5 py-1 text-[10px] font-semibold ${badge.cls}`}
               >
                 <BadgeIcon className="h-3 w-3" />
                 {badge.label}
               </span>
             </div>
-            <h1 className="mt-3 text-xl font-bold leading-snug">{ticket.event_title}</h1>
-            <p className="mt-1 text-xs text-stone-400">{ticket.host_org}</p>
           </div>
 
-          <div className="flex flex-col items-center border-b border-dashed border-stone-200 px-6 py-7">
+          {/* Perforated QR Stub */}
+          <div className="relative flex flex-col items-center border-b-2 border-dashed border-stone-200 px-6 py-7">
+            <div className="absolute -bottom-3 -left-3 h-6 w-6 rounded-full border border-stone-200 bg-[#f6f4ef]" />
+            <div className="absolute -bottom-3 -right-3 h-6 w-6 rounded-full border border-stone-200 bg-[#f6f4ef]" />
             <div
               className="rounded-2xl border border-stone-200 bg-white p-3 shadow-xs"
               dangerouslySetInnerHTML={{ __html: qrSvg }}
             />
-            <p className="mt-3 font-mono text-lg font-bold tracking-widest text-stone-900">
+            <p className="mt-3 font-mono text-lg font-bold tracking-[0.18em] text-stone-900">
               {ticket.ticket_code}
             </p>
             <p className="mt-1 text-xs text-stone-500">
-              Present this QR code or pass code at the registration desk
+              Scan this pass at the registration desk
             </p>
           </div>
 
