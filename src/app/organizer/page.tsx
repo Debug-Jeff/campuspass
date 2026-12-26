@@ -467,6 +467,15 @@ function OrganizerContent() {
           ))}
         </div>
 
+        {!activeEvent && (
+          <div className="surface rounded-2xl border border-line p-8 text-center">
+            <p className="text-lg font-semibold">You have no events yet</p>
+            <p className="mt-1 text-sm text-muted">
+              Publish one to get its attendee list and check-in desk here.
+            </p>
+          </div>
+        )}
+
         {activeEvent && (
           <>
             <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">

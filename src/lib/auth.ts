@@ -9,9 +9,15 @@ export interface OrganizerSession {
 }
 
 const COOKIE_NAME = "campuspass_session";
+const SESSION_SECONDS = 60 * 60 * 24 * 7;
 
 function getSecret(): string {
-  return process.env.SESSION_SECRET || "campuspass-hmac-secret-2026-prod";
+  const secret = process.env.SESSION_SECRET;
+  if (secret && secret.length >= 32) return secret;
+  if (process.env.NODE_ENV === "production") {
+    throw new Error("SESSION_SECRET must be set to at least 32 characters");
+  }
+  return "local-development-only";
 }
 
 function sign(payload: string): string {
@@ -41,15 +47,19 @@ export async function getOrganizerSession(): Promise<OrganizerSession | null> {
   const parts = token.split(".");
   if (parts.length !== 2) return null;
   const [data, sig] = parts;
-  const expected = sign(data);
   try {
+    const expected = sign(data);
     if (
       sig.length !== expected.length ||
       !timingSafeEqual(Buffer.from(sig), Buffer.from(expected))
     ) {
       return null;
     }
-    return JSON.parse(Buffer.from(data, "base64url").toString("utf8")) as OrganizerSession;
+    const { exp, ...session } = JSON.parse(
+      Buffer.from(data, "base64url").toString("utf8"),
+    ) as OrganizerSession & { exp?: number };
+    if (!exp || exp < Date.now()) return null;
+    return session;
   } catch {
     return null;
   }
@@ -57,13 +67,15 @@ export async function getOrganizerSession(): Promise<OrganizerSession | null> {
 
 export async function setOrganizerCookie(session: OrganizerSession): Promise<void> {
   const store = await cookies();
-  const data = Buffer.from(JSON.stringify(session)).toString("base64url");
+  const data = Buffer.from(
+    JSON.stringify({ ...session, exp: Date.now() + SESSION_SECONDS * 1000 }),
+  ).toString("base64url");
   store.set(COOKIE_NAME, `${data}.${sign(data)}`, {
     httpOnly: true,
     sameSite: "lax",
     secure: process.env.NODE_ENV === "production",
     path: "/",
-    maxAge: 60 * 60 * 24 * 7,
+    maxAge: SESSION_SECONDS,
   });
 }
 

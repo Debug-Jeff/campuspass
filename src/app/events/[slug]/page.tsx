@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft, Calendar, CalendarPlus, MapPin, Users } from "lucide-react";
+import { TIME_ZONE } from "@/lib/time";
 import { ensureDbReady, getPool } from "@/lib/db";
 import RsvpForm from "@/components/RsvpForm";
 
@@ -101,6 +102,7 @@ export default async function EventDetailPage({
                   <Calendar className="h-4 w-4 shrink-0 text-muted" />
                   <span>
                     {ev.starts_at.toLocaleDateString("en-US", {
+                      timeZone: TIME_ZONE,
                       weekday: "long",
                       month: "long",
                       day: "numeric",
@@ -108,6 +110,7 @@ export default async function EventDetailPage({
                     })}{" "}
                     ·{" "}
                     {ev.starts_at.toLocaleTimeString("en-US", {
+                      timeZone: TIME_ZONE,
                       hour: "numeric",
                       minute: "2-digit",
                     })}

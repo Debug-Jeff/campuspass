@@ -12,6 +12,7 @@ import {
   Users,
   Loader2,
 } from "lucide-react";
+import { TIME_ZONE } from "@/lib/time";
 
 interface EventItem {
   id: number;
@@ -156,8 +157,8 @@ export default function EventDirectory() {
               const isFull = seatsLeft === 0;
               const fillPct = Math.min(100, Math.round((featured.confirmedCount / featured.capacity) * 100));
               const d = new Date(featured.startsAt);
-              const month = d.toLocaleDateString("en-US", { month: "short" }).toUpperCase();
-              const dayNum = d.getDate();
+              const month = d.toLocaleDateString("en-US", { timeZone: TIME_ZONE, month: "short" }).toUpperCase();
+              const dayNum = d.toLocaleDateString("en-US", { timeZone: TIME_ZONE, day: "numeric" });
 
               return (
                 <Link
@@ -202,12 +203,14 @@ export default function EventDirectory() {
                           <Calendar className="h-4 w-4 shrink-0 text-muted" />
                           <span>
                             {d.toLocaleDateString("en-US", {
+                              timeZone: TIME_ZONE,
                               weekday: "long",
                               month: "long",
                               day: "numeric",
                             })}{" "}
                             ·{" "}
                             {d.toLocaleTimeString("en-US", {
+                              timeZone: TIME_ZONE,
                               hour: "numeric",
                               minute: "2-digit",
                             })}
@@ -259,8 +262,8 @@ export default function EventDirectory() {
                 const seatsLeft = Math.max(0, ev.capacity - ev.confirmedCount);
                 const isFull = seatsLeft === 0;
                 const d = new Date(ev.startsAt);
-                const month = d.toLocaleDateString("en-US", { month: "short" }).toUpperCase();
-                const dayNum = d.getDate();
+                const month = d.toLocaleDateString("en-US", { timeZone: TIME_ZONE, month: "short" }).toUpperCase();
+                const dayNum = d.toLocaleDateString("en-US", { timeZone: TIME_ZONE, day: "numeric" });
 
                 return (
                   <Link

@@ -1,5 +1,6 @@
 import { Pool } from "pg";
-import { hashPassword } from "./auth";
+import { randomBytes } from "crypto";
+import { hashPassword, verifyPassword } from "./auth";
 
 let pool: Pool | null = null;
 let initPromise: Promise<void> | null = null;
@@ -165,8 +166,9 @@ export async function ensureDbReady(): Promise<void> {
       `);
 
       // Ensure default club organizer account exists for initial events
-      const orgRes = await db.query<{ id: number }>(
-        "SELECT id FROM organizers WHERE email = 'club@cyberene.ke'",
+      const seedPassword = process.env.SEED_ORGANIZER_PASSWORD;
+      const orgRes = await db.query<{ id: number; password_hash: string }>(
+        "SELECT id, password_hash FROM organizers WHERE email = 'club@cyberene.ke'",
       );
       let defaultOrgId = orgRes.rows[0]?.id ?? null;
       if (!defaultOrgId) {
@@ -175,9 +177,16 @@ export async function ensureDbReady(): Promise<void> {
            VALUES ('Cyberene Organizers', 'club@cyberene.ke', 'Cyberene Tech Club · ANU', $1)
            ON CONFLICT (email) DO UPDATE SET name = EXCLUDED.name
            RETURNING id`,
-          [hashPassword("Cyberene2026!")],
+          // Without a configured password the account exists but nobody can sign in to it.
+          [hashPassword(seedPassword || randomBytes(32).toString("hex"))],
         );
         defaultOrgId = insOrg.rows[0].id;
+      } else if (seedPassword && !verifyPassword(seedPassword, orgRes.rows[0].password_hash)) {
+        // Changing SEED_ORGANIZER_PASSWORD rotates the password on the next start.
+        await db.query("UPDATE organizers SET password_hash = $1 WHERE id = $2", [
+          hashPassword(seedPassword),
+          defaultOrgId,
+        ]);
       }
 
       // Sync editorial cover photography onto seeded events

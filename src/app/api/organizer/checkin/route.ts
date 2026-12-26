@@ -5,9 +5,13 @@ import { getOrganizerSession } from "@/lib/auth";
 export const dynamic = "force-dynamic";
 
 export async function GET(req: Request) {
+  const organizer = await getOrganizerSession();
+  if (!organizer) {
+    return NextResponse.json({ organizer: null, selectedEventId: null, events: [], roster: [] });
+  }
+
   await ensureDbReady();
   const db = getPool();
-  const organizer = await getOrganizerSession();
   const { searchParams } = new URL(req.url);
   const eventIdParam = searchParams.get("eventId");
 
@@ -27,13 +31,15 @@ export async function GET(req: Request) {
       COUNT(*) FILTER (WHERE r.checked_in_at IS NOT NULL)::text AS checked_in_count
      FROM events e
      LEFT JOIN registrations r ON r.event_id = e.id
+     WHERE e.organizer_id = $1
      GROUP BY e.id
      ORDER BY e.starts_at ASC`,
+    [organizer.id],
   );
 
-  const selectedEventId = eventIdParam
-    ? Number(eventIdParam)
-    : eventsRes.rows[0]?.id ?? null;
+  // Only ever select from this organizer's own events.
+  const selectedEventId =
+    (eventsRes.rows.find((e) => e.id === Number(eventIdParam)) ?? eventsRes.rows[0])?.id ?? null;
 
   const rosterRes = selectedEventId
     ? await db.query<{
@@ -71,7 +77,7 @@ export async function GET(req: Request) {
     roster: rosterRes.rows.map((r) => ({
       id: r.id,
       fullName: r.full_name,
-      email: organizer ? r.email : "",
+      email: r.email,
       organization: r.organization,
       role: r.role,
       status: r.status,
@@ -101,8 +107,9 @@ export async function POST(req: Request) {
       `UPDATE registrations
        SET status = 'CONFIRMED'
        WHERE id = $1 AND status = 'WAITLISTED'
+         AND event_id IN (SELECT id FROM events WHERE organizer_id = $2)
        RETURNING full_name, ticket_code`,
-      [body.registrationId],
+      [body.registrationId, organizer.id],
     );
     if (!res.rows[0]) {
       return NextResponse.json({ error: "Registration not found on waitlist." }, { status: 404 });
@@ -128,13 +135,13 @@ export async function POST(req: Request) {
     `SELECT r.id, r.full_name, r.status, r.checked_in_at, e.title AS event_title
      FROM registrations r
      JOIN events e ON e.id = r.event_id
-     WHERE UPPER(r.ticket_code) = $1`,
-    [rawCode],
+     WHERE UPPER(r.ticket_code) = $1 AND e.organizer_id = $2`,
+    [rawCode, organizer.id],
   );
 
   const reg = found.rows[0];
   if (!reg) {
-    return NextResponse.json({ error: `Ticket ${rawCode} not found.` }, { status: 404 });
+    return NextResponse.json({ error: `Ticket ${rawCode} not found for your events.` }, { status: 404 });
   }
   if (reg.status === "WAITLISTED") {
     return NextResponse.json(

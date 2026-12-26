@@ -3,6 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { ArrowLeft, ArrowUpRight, Calendar, Loader2, MapPin, Search, Ticket } from "lucide-react";
+import { TIME_ZONE } from "@/lib/time";
 
 interface FoundTicket {
   ticketCode: string;
@@ -120,6 +121,7 @@ export default function MyTicketsPage() {
                         <span className="inline-flex items-center gap-1">
                           <Calendar className="h-3 w-3" />
                           {new Date(t.startsAt).toLocaleDateString("en-US", {
+                            timeZone: TIME_ZONE,
                             month: "short",
                             day: "numeric",
                           })}

@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import QRCode from "qrcode";
 import { ArrowLeft, Calendar, CalendarPlus, CheckCircle2, Clock, MapPin, User } from "lucide-react";
+import { TIME_ZONE } from "@/lib/time";
 import { ensureDbReady, getPool } from "@/lib/db";
 
 export const dynamic = "force-dynamic";
@@ -134,12 +135,14 @@ export default async function TicketPassPage({
               <Calendar className="h-4 w-4 text-muted" />
               <span>
                 {ticket.starts_at.toLocaleDateString("en-US", {
+                  timeZone: TIME_ZONE,
                   weekday: "short",
                   month: "long",
                   day: "numeric",
                 })}{" "}
                 ·{" "}
                 {ticket.starts_at.toLocaleTimeString("en-US", {
+                  timeZone: TIME_ZONE,
                   hour: "numeric",
                   minute: "2-digit",
                 })}
